@@ -1,158 +1,298 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
+const QUALITY_OPTIONS = [
+  { value: '1500', label: 'Standard', icon: '🏠', color: '#22c55e', desc: '₹1,500/sq.ft', detail: 'Basic finish, local materials' },
+  { value: '2000', label: 'Premium', icon: '🏢', color: '#3b82f6', desc: '₹2,000/sq.ft', detail: 'Good finish, branded materials' },
+  { value: '2500', label: 'Luxury', icon: '🏰', color: '#f59e0b', desc: '₹2,500/sq.ft', detail: 'High-end finish, imported materials' },
+];
+
+const BREAKDOWN_ITEMS = [
+  { key: 'steel',      label: 'Steel & TMT Bars',             icon: '⚙️', pct: 0.24, color: '#ef4444' },
+  { key: 'cement',     label: 'Cement & RCC Work',            icon: '🏗️', pct: 0.16, color: '#f59e0b' },
+  { key: 'bricksSand', label: 'Bricks, Sand & Aggregate',     icon: '🧱', pct: 0.20, color: '#8b5cf6' },
+  { key: 'labor',      label: 'Labor & Supervision',          icon: '👷', pct: 0.25, color: '#3b82f6' },
+  { key: 'finishing',  label: 'Plumbing, Electrical & Finish',icon: '✨', pct: 0.15, color: '#22c55e' },
+];
+
+const PHASE_ITEMS = [
+  { label: 'Foundation & Plinth', pct: 0.15, icon: '⬇️' },
+  { label: 'Superstructure (RCC + Masonry)', pct: 0.40, icon: '🏗️' },
+  { label: 'Finishes & Interiors', pct: 0.25, icon: '🎨' },
+  { label: 'MEP (Plumbing, Electrical, HVAC)', pct: 0.20, icon: '⚡' },
+];
+
+function FloatingOrb({ style }) {
+  return <div style={{ position: 'absolute', borderRadius: '50%', filter: 'blur(80px)', pointerEvents: 'none', ...style }} />;
+}
+
+function AnimatedBar({ pct, color, delay }) {
+  return (
+    <div style={{ flex: 1, height: '100%', background: 'rgba(255,255,255,0.04)', borderRadius: 4, overflow: 'hidden' }}>
+      <div style={{
+        width: `${pct * 100}%`, height: '100%',
+        background: `linear-gradient(90deg, ${color}, ${color}cc)`,
+        borderRadius: 4,
+        animation: `slideInLeft 0.8s ease both`,
+        animationDelay: delay,
+        boxShadow: `0 0 10px ${color}40`,
+      }} />
+    </div>
+  );
+}
+
 function CostEstimator() {
   const navigate = useNavigate();
-
-  // State for user inputs
   const [plotArea, setPlotArea] = useState('');
   const [floors, setFloors] = useState('1');
-  const [quality, setQuality] = useState('1500'); // Default to Standard (1500/sqft)
-  
-  // State for results
+  const [quality, setQuality] = useState('1500');
   const [results, setResults] = useState(null);
+  const [activeTab, setActiveTab] = useState('breakdown');
+
+  const formatCurrency = (amount) =>
+    new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(amount);
+
+  const formatLakhs = (amount) => {
+    if (amount >= 10000000) return `₹${(amount / 10000000).toFixed(2)} Cr`;
+    if (amount >= 100000) return `₹${(amount / 100000).toFixed(2)} L`;
+    return formatCurrency(amount);
+  };
 
   const calculateCost = () => {
     const area = parseFloat(plotArea);
     const numFloors = parseInt(floors);
     const rate = parseInt(quality);
-
     if (!area || area <= 0) return;
 
-    // Core Math
     const totalBuiltupArea = area * numFloors;
     const totalCost = totalBuiltupArea * rate;
 
-    // Industry Standard Percentage Breakdown
-    setResults({
-      totalArea: totalBuiltupArea,
-      totalCost: totalCost,
-      breakdown: {
-        steel: totalCost * 0.24,     // 24% for Steel
-        cement: totalCost * 0.16,    // 16% for Cement
-        bricksSand: totalCost * 0.20,// 20% for Bricks, Sand, Aggregate
-        labor: totalCost * 0.25,     // 25% for Labor
-        finishing: totalCost * 0.15  // 15% for Plumbing, Electrical, Paint, Tiles
-      }
-    });
+    const breakdown = {};
+    BREAKDOWN_ITEMS.forEach(item => { breakdown[item.key] = totalCost * item.pct; });
+
+    const phases = {};
+    PHASE_ITEMS.forEach(item => { phases[item.label] = totalCost * item.pct; });
+
+    setResults({ totalArea: totalBuiltupArea, totalCost, breakdown, phases, rate, numFloors });
   };
 
-  // Helper to format currency neatly
-  const formatCurrency = (amount) => {
-    return new Intl.NumberFormat('en-IN', {
-      style: 'currency',
-      currency: 'INR',
-      maximumFractionDigits: 0
-    }).format(amount);
-  };
+  const selectedQuality = QUALITY_OPTIONS.find(q => q.value === quality);
 
   return (
-    <div style={{ minHeight: '100vh', background: '#131314', color: '#e3e3e3', fontFamily: 'system-ui, -apple-system, sans-serif', display: 'flex', flexDirection: 'column' }}>
-      
+    <div style={{ minHeight: '100vh', background: 'var(--bg-primary)', color: 'var(--text-primary)', position: 'relative', overflow: 'hidden' }}>
+      <FloatingOrb style={{ width: 400, height: 400, background: 'rgba(245,158,11,0.07)', top: -100, right: -50 }} />
+      <FloatingOrb style={{ width: 300, height: 300, background: 'rgba(59,130,246,0.05)', bottom: 0, left: 0 }} />
+      <div className="blueprint-grid" style={{ position: 'absolute', inset: 0, opacity: 0.4, pointerEvents: 'none' }} />
+
       {/* Header */}
-      <div style={{ padding: '24px 40px', borderBottom: '1px solid #2d2f34', display: 'flex', alignItems: 'center', gap: '24px' }}>
-        <button onClick={() => navigate('/')} style={{ background: 'transparent', border: 'none', color: '#8e8e8e', cursor: 'pointer', fontSize: '24px', display: 'flex', alignItems: 'center' }}>
-          ←
-        </button>
-        <h1 style={{ fontSize: '20px', margin: 0, fontWeight: '600', color: '#f59e0b' }}>💰 Project Cost Estimator</h1>
+      <div className="page-header">
+        <button className="btn-back" onClick={() => navigate('/')}>← Home</button>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <div style={{ width: 36, height: 36, borderRadius: 10, background: 'rgba(245,158,11,0.12)', border: '1px solid rgba(245,158,11,0.3)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 18 }}>💰</div>
+          <h1 style={{ color: 'var(--accent-gold)', fontSize: 18, margin: 0 }}>Cost Estimator</h1>
+        </div>
+        <span className="badge badge-gold" style={{ marginLeft: 'auto' }}>INR Based</span>
       </div>
 
-      {/* Main Content */}
-      <div style={{ flex: 1, display: 'flex', justifyContent: 'center', padding: '40px 24px', overflowY: 'auto' }}>
-        <div style={{ width: '100%', maxWidth: '800px', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '40px' }}>
-          
-          {/* Input Panel */}
-          <div style={{ background: '#1e1f22', padding: '32px', borderRadius: '16px', border: '1px solid #2d2f34', height: 'fit-content' }}>
-            <h2 style={{ fontSize: '18px', margin: '0 0 24px 0', color: '#fff' }}>Project Parameters</h2>
-            
-            <div style={{ marginBottom: '20px' }}>
-              <label style={{ display: 'block', fontSize: '14px', color: '#8e8e8e', marginBottom: '8px' }}>Plot Area (sq. ft)</label>
-              <input 
-                type="number" 
-                value={plotArea} 
-                onChange={(e) => setPlotArea(e.target.value)}
-                placeholder="e.g. 1800"
-                style={{ width: '100%', background: '#131314', border: '1px solid #333', color: '#fff', padding: '12px 16px', borderRadius: '8px', fontSize: '16px', outline: 'none', boxSizing: 'border-box' }}
-              />
-            </div>
+      {/* Content */}
+      <div style={{ position: 'relative', zIndex: 1, maxWidth: 1060, margin: '0 auto', padding: '40px 24px' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(400px, 1fr))', gap: 28, alignItems: 'start' }}>
 
-            <div style={{ marginBottom: '20px' }}>
-              <label style={{ display: 'block', fontSize: '14px', color: '#8e8e8e', marginBottom: '8px' }}>Number of Floors</label>
-              <select 
-                value={floors} 
-                onChange={(e) => setFloors(e.target.value)}
-                style={{ width: '100%', background: '#131314', border: '1px solid #333', color: '#fff', padding: '12px 16px', borderRadius: '8px', fontSize: '16px', outline: 'none', boxSizing: 'border-box', appearance: 'none' }}
-              >
-                <option value="1">1 (Ground Only)</option>
-                <option value="2">2 (G + 1)</option>
-                <option value="3">3 (G + 2)</option>
-                <option value="4">4 (G + 3)</option>
-              </select>
-            </div>
+          {/* INPUT PANEL */}
+          <div className="animate-fadeInUp">
+            <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border-default)', borderRadius: 20, padding: '32px' }}>
+              <h2 style={{ fontFamily: 'var(--font-display)', fontSize: 20, marginBottom: 6 }}>Project Parameters</h2>
+              <p style={{ fontSize: 13, color: 'var(--text-muted)', marginBottom: 28 }}>Enter your building details to get a full cost breakdown</p>
 
-            <div style={{ marginBottom: '32px' }}>
-              <label style={{ display: 'block', fontSize: '14px', color: '#8e8e8e', marginBottom: '8px' }}>Construction Quality</label>
-              <select 
-                value={quality} 
-                onChange={(e) => setQuality(e.target.value)}
-                style={{ width: '100%', background: '#131314', border: '1px solid #333', color: '#fff', padding: '12px 16px', borderRadius: '8px', fontSize: '16px', outline: 'none', boxSizing: 'border-box', appearance: 'none' }}
-              >
-                <option value="1500">Standard (₹1,500/sq.ft)</option>
-                <option value="2000">Premium (₹2,000/sq.ft)</option>
-                <option value="2500">Luxury (₹2,500/sq.ft)</option>
-              </select>
-            </div>
-
-            <button 
-              onClick={calculateCost}
-              disabled={!plotArea}
-              style={{ width: '100%', background: plotArea ? '#f59e0b' : '#333', color: plotArea ? '#131314' : '#666', border: 'none', padding: '14px', borderRadius: '8px', fontSize: '16px', fontWeight: 'bold', cursor: plotArea ? 'pointer' : 'default', transition: '0.2s' }}
-            >
-              Generate Estimate
-            </button>
-          </div>
-
-          {/* Results Panel */}
-          {results ? (
-            <div style={{ background: '#1e1f22', padding: '32px', borderRadius: '16px', border: '1px solid #f59e0b', animation: 'fadeIn 0.4s ease' }}>
-              <p style={{ fontSize: '14px', color: '#8e8e8e', margin: '0 0 8px 0' }}>Estimated Total Cost</p>
-              <h2 style={{ fontSize: '36px', color: '#f59e0b', margin: '0 0 24px 0' }}>{formatCurrency(results.totalCost)}</h2>
-              
-              <p style={{ fontSize: '14px', color: '#8e8e8e', margin: '0 0 16px 0', paddingBottom: '16px', borderBottom: '1px solid #333' }}>
-                Based on {results.totalArea.toLocaleString()} sq.ft of total built-up area.
-              </p>
-
-              <h3 style={{ fontSize: '16px', color: '#fff', marginBottom: '16px' }}>Cost Breakdown</h3>
-              
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <span style={{ color: '#c4c4c4', fontSize: '15px' }}>🏗️ Steel (24%)</span>
-                  <span style={{ fontWeight: '500' }}>{formatCurrency(results.breakdown.steel)}</span>
-                </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <span style={{ color: '#c4c4c4', fontSize: '15px' }}>🧱 Cement (16%)</span>
-                  <span style={{ fontWeight: '500' }}>{formatCurrency(results.breakdown.cement)}</span>
-                </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <span style={{ color: '#c4c4c4', fontSize: '15px' }}>⏳ Bricks & Sand (20%)</span>
-                  <span style={{ fontWeight: '500' }}>{formatCurrency(results.breakdown.bricksSand)}</span>
-                </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <span style={{ color: '#c4c4c4', fontSize: '15px' }}>👷 Labor (25%)</span>
-                  <span style={{ fontWeight: '500' }}>{formatCurrency(results.breakdown.labor)}</span>
-                </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <span style={{ color: '#c4c4c4', fontSize: '15px' }}>✨ Finishing (15%)</span>
-                  <span style={{ fontWeight: '500' }}>{formatCurrency(results.breakdown.finishing)}</span>
+              {/* Plot Area */}
+              <div style={{ marginBottom: 22 }}>
+                <label className="label">📐 Plot / Floor Area</label>
+                <div style={{ display: 'flex', gap: 10 }}>
+                  <input
+                    type="number"
+                    className="input-field"
+                    placeholder="e.g. 1800"
+                    value={plotArea}
+                    onChange={e => setPlotArea(e.target.value)}
+                    style={{ flex: 1 }}
+                  />
+                  <div style={{ background: 'var(--bg-input)', border: '1px solid var(--border-default)', borderRadius: 8, padding: '13px 16px', color: 'var(--text-muted)', fontSize: 14, whiteSpace: 'nowrap' }}>sq.ft</div>
                 </div>
               </div>
-            </div>
-          ) : (
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', border: '1px dashed #333', borderRadius: '16px', padding: '32px', textAlign: 'center', color: '#666' }}>
-              Enter your plot details and hit generate to see the full cost breakdown.
-            </div>
-          )}
 
+              {/* Floors */}
+              <div style={{ marginBottom: 22 }}>
+                <label className="label">🏢 Number of Floors</label>
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                  {[{ v: '1', l: 'G' }, { v: '2', l: 'G+1' }, { v: '3', l: 'G+2' }, { v: '4', l: 'G+3' }, { v: '5', l: 'G+4' }].map(f => (
+                    <button
+                      key={f.v}
+                      onClick={() => setFloors(f.v)}
+                      style={{
+                        flex: 1, minWidth: 56, padding: '10px 8px',
+                        borderRadius: 10, border: `1px solid ${floors === f.v ? 'rgba(245,158,11,0.5)' : 'var(--border-default)'}`,
+                        background: floors === f.v ? 'rgba(245,158,11,0.1)' : 'var(--bg-input)',
+                        color: floors === f.v ? 'var(--accent-gold)' : 'var(--text-secondary)',
+                        fontWeight: floors === f.v ? 700 : 400,
+                        cursor: 'pointer', fontSize: 13,
+                        transition: 'all 0.2s', fontFamily: 'var(--font-body)',
+                      }}
+                    >{f.l}</button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Quality */}
+              <div style={{ marginBottom: 28 }}>
+                <label className="label">🏆 Construction Grade</label>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                  {QUALITY_OPTIONS.map(q => (
+                    <div
+                      key={q.value}
+                      onClick={() => setQuality(q.value)}
+                      style={{
+                        padding: '14px 16px', borderRadius: 12, cursor: 'pointer',
+                        border: `1px solid ${quality === q.value ? q.color + '60' : 'var(--border-default)'}`,
+                        background: quality === q.value ? q.color + '0f' : 'var(--bg-input)',
+                        display: 'flex', alignItems: 'center', gap: 14,
+                        transition: 'all 0.2s',
+                      }}
+                    >
+                      <span style={{ fontSize: 26 }}>{q.icon}</span>
+                      <div style={{ flex: 1 }}>
+                        <div style={{ fontWeight: 600, fontSize: 14, color: quality === q.value ? q.color : 'var(--text-primary)' }}>{q.label}</div>
+                        <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{q.detail}</div>
+                      </div>
+                      <div style={{ textAlign: 'right' }}>
+                        <div style={{ fontWeight: 700, fontSize: 14, color: quality === q.value ? q.color : 'var(--text-secondary)' }}>{q.desc}</div>
+                        {quality === q.value && <div style={{ fontSize: 11, color: q.color, marginTop: 2 }}>✓ Selected</div>}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <button
+                className="btn-primary"
+                onClick={calculateCost}
+                disabled={!plotArea}
+                style={{ width: '100%', justifyContent: 'center', fontSize: 16 }}
+              >
+                💰 Generate Estimate
+              </button>
+            </div>
+          </div>
+
+          {/* RESULTS PANEL */}
+          <div className="animate-fadeInUp delay-1">
+            {results ? (
+              <div className="animate-scaleIn">
+                {/* Total Cost Card */}
+                <div style={{
+                  background: 'linear-gradient(135deg, rgba(245,158,11,0.12), rgba(217,119,6,0.06))',
+                  border: '1px solid rgba(245,158,11,0.25)',
+                  borderRadius: 20, padding: '28px 32px', marginBottom: 20,
+                  boxShadow: '0 8px 32px rgba(245,158,11,0.1)',
+                }}>
+                  <div style={{ fontSize: 13, color: 'var(--text-muted)', marginBottom: 8 }}>📊 Estimated Total Project Cost</div>
+                  <div style={{ fontFamily: 'var(--font-display)', fontSize: 'clamp(32px, 5vw, 48px)', fontWeight: 800, color: 'var(--accent-gold)', marginBottom: 8 }}>
+                    {formatLakhs(results.totalCost)}
+                  </div>
+                  <div style={{ fontSize: 13, color: 'var(--text-secondary)' }}>
+                    {results.totalArea.toLocaleString()} sq.ft built-up · {selectedQuality.label} · {results.numFloors} floor{results.numFloors > 1 ? 's' : ''}
+                  </div>
+
+                  {/* Mini stats */}
+                  <div style={{ display: 'flex', gap: 20, marginTop: 20, paddingTop: 20, borderTop: '1px solid rgba(245,158,11,0.15)' }}>
+                    <div>
+                      <div style={{ fontSize: 11, color: 'var(--text-muted)', marginBottom: 4 }}>Per Sq.Ft Rate</div>
+                      <div style={{ fontWeight: 700, color: 'var(--text-primary)' }}>₹{results.rate.toLocaleString()}</div>
+                    </div>
+                    <div>
+                      <div style={{ fontSize: 11, color: 'var(--text-muted)', marginBottom: 4 }}>Total Built-Up</div>
+                      <div style={{ fontWeight: 700, color: 'var(--text-primary)' }}>{results.totalArea.toLocaleString()} sq.ft</div>
+                    </div>
+                    <div>
+                      <div style={{ fontSize: 11, color: 'var(--text-muted)', marginBottom: 4 }}>Grade</div>
+                      <div style={{ fontWeight: 700, color: selectedQuality.color }}>{selectedQuality.label}</div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Tabs */}
+                <div style={{ display: 'flex', gap: 4, marginBottom: 16, background: 'var(--bg-card)', borderRadius: 12, padding: 4, border: '1px solid var(--border-default)' }}>
+                  {[{ id: 'breakdown', label: '📦 Material Breakdown' }, { id: 'phase', label: '🏗️ Phase-wise' }].map(tab => (
+                    <button key={tab.id} onClick={() => setActiveTab(tab.id)}
+                      style={{
+                        flex: 1, padding: '8px 14px', borderRadius: 8, border: 'none',
+                        background: activeTab === tab.id ? 'rgba(245,158,11,0.12)' : 'transparent',
+                        color: activeTab === tab.id ? 'var(--accent-gold)' : 'var(--text-muted)',
+                        fontWeight: activeTab === tab.id ? 600 : 400, fontSize: 13,
+                        cursor: 'pointer', transition: 'all 0.2s', fontFamily: 'var(--font-body)',
+                        borderBottom: activeTab === tab.id ? '2px solid var(--accent-gold)' : '2px solid transparent',
+                      }}
+                    >{tab.label}</button>
+                  ))}
+                </div>
+
+                {/* Breakdown content */}
+                <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border-default)', borderRadius: 20, padding: '24px 28px' }}>
+                  {activeTab === 'breakdown' && (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+                      {BREAKDOWN_ITEMS.map((item, i) => (
+                        <div key={item.key}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                              <span>{item.icon}</span>
+                              <div>
+                                <div style={{ fontSize: 14, fontWeight: 600 }}>{item.label}</div>
+                                <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{(item.pct * 100).toFixed(0)}% of total</div>
+                              </div>
+                            </div>
+                            <div style={{ textAlign: 'right', fontFamily: 'var(--font-display)', fontWeight: 700, color: item.color }}>{formatLakhs(results.breakdown[item.key])}</div>
+                          </div>
+                          <div style={{ height: 8, display: 'flex', borderRadius: 4, overflow: 'hidden' }}>
+                            <AnimatedBar pct={item.pct} color={item.color} delay={`${i * 0.1}s`} />
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {activeTab === 'phase' && (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+                      {PHASE_ITEMS.map((item, i) => (
+                        <div key={item.label}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8 }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                              <span>{item.icon}</span>
+                              <div>
+                                <div style={{ fontSize: 14, fontWeight: 600 }}>{item.label}</div>
+                                <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{(item.pct * 100).toFixed(0)}% of total</div>
+                              </div>
+                            </div>
+                            <div style={{ fontFamily: 'var(--font-display)', fontWeight: 700, color: 'var(--accent-gold)' }}>{formatLakhs(results.totalCost * item.pct)}</div>
+                          </div>
+                          <div style={{ height: 8, display: 'flex', borderRadius: 4, overflow: 'hidden' }}>
+                            <AnimatedBar pct={item.pct} color="#f59e0b" delay={`${i * 0.1}s`} />
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            ) : (
+              <div style={{
+                background: 'var(--bg-card)', border: '1px dashed var(--border-default)',
+                borderRadius: 20, padding: '60px 32px', textAlign: 'center', color: 'var(--text-muted)',
+              }}>
+                <div style={{ fontSize: 48, marginBottom: 16, opacity: 0.3 }}>💰</div>
+                <div style={{ fontFamily: 'var(--font-display)', fontSize: 16, color: 'var(--text-secondary)', marginBottom: 8 }}>Cost estimate appears here</div>
+                <div style={{ fontSize: 13, lineHeight: 1.6 }}>Enter your plot area, select number of floors and construction grade, then hit Generate Estimate.</div>
+              </div>
+            )}
+          </div>
         </div>
       </div>
     </div>
