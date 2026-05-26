@@ -28,8 +28,13 @@ function Login() {
       'auth/too-many-requests':    'Too many attempts. Please try again later.',
       'auth/invalid-credential':   'Invalid email or password.',
       'auth/network-request-failed': 'Network error. Check your connection.',
+      'auth/popup-blocked':        'Popup was blocked. Please allow popups for this site and try again.',
+      'auth/popup-closed-by-user': 'Sign-in window was closed. Please try again.',
+      'auth/cancelled-popup-request': 'Sign-in cancelled. Please try again.',
+      'auth/operation-not-allowed': 'Google sign-in is not enabled. Please contact support.',
     };
-    return map[code] || 'Something went wrong. Please try again.';
+    console.error('[ArchAI Auth Error]', code);
+    return map[code] || `Something went wrong (${code}). Please try again.`;
   };
 
   const handleLogin = async (e) => {
